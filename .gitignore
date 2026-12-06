@@ -1,0 +1,38 @@
+# Environment & Secrets
+.env
+*.pem
+*.key
+
+# Python & Virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local Lakehouse / Data / Logs
+data/
+logs/
+*.duckdb
+*.duckdb.wal
+spark-warehouse/
+metastore_db/
+derby.log
+
+# Terraform
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.backup
+infra/terraform/*.tfvars
+
+# OS
+.DS_Store
+
+# Local Tooling
+.claude/
+.jetro/
+.rocketride/

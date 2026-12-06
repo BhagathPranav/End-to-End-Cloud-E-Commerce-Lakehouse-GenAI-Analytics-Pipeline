@@ -1,0 +1,74 @@
+services:
+  localstack:
+    image: localstack/localstack:3.8
+    container_name: lakehouse-localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3,lambda,events,iam,sts
+      - DEBUG=0
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro
+      - ./src:/opt/code/src:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: lakehouse-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-lakehouse_audit}
+      - POSTGRES_USER=${POSTGRES_USER:-lakehouse}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-lakehouse_pass}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lakehouse} -d ${POSTGRES_DB:-lakehouse_audit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lakehouse-app
+    depends_on:
+      localstack:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PYTHONPATH=/app
+      - STORAGE_BACKEND=${STORAGE_BACKEND:-localstack}
+      - S3_BUCKET=${S3_BUCKET:-ecommerce-lakehouse}
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-test}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-test}
+      - LOCALSTACK_ENDPOINT=http://localstack:4566
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-lakehouse_audit}
+      - POSTGRES_USER=${POSTGRES_USER:-lakehouse}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-lakehouse_pass}
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    volumes:
+      - .:/app
+
+volumes:
+  localstack_data:
+  postgres_data:
